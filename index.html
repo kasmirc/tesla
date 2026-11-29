@@ -27,6 +27,28 @@
 <body>
 <iframe src="https://script.google.com/macros/s/AKfycbxiPDuAbI34z2CtoFDpbByEVxU5ZtszKhq9Gmc5Qx5R7Vu64udzF6x4izrBJ3c939oi/exec"
         title="Kto bierze Teslę?" allow="clipboard-write; geolocation"></iframe>
+<div id="safeTop" style="position:fixed;top:0;left:0;width:0;visibility:hidden;height:env(safe-area-inset-top,0px)"></div>
+<script>
+// iPhone (aplikacja z ekranu początkowego): iOS podaje wysokość okna pomniejszoną o górny pasek,
+// przez co na dole zostaje pusty pas. Liczymy wysokość z faktycznego rozmiaru ekranu.
+(function () {
+  const fr = document.querySelector('iframe'), st = document.getElementById('safeTop');
+  function size() {
+    const top = st.getBoundingClientRect().height || 0;
+    let h = Math.max(window.innerHeight, document.documentElement.clientHeight);
+    if (navigator.standalone) {
+      const land = window.innerWidth > window.innerHeight;
+      h = Math.max(h, land ? Math.min(screen.width, screen.height) : Math.max(screen.width, screen.height));
+    }
+    document.documentElement.style.height = document.body.style.height = h + 'px';
+    fr.style.height = (h - top) + 'px';
+  }
+  size();
+  window.addEventListener('resize', size);
+  window.addEventListener('orientationchange', () => setTimeout(size, 300));
+  setTimeout(size, 500);
+})();
+</script>
 <script>
 // iPhone: po schowaniu klawiatury strona zostaje przesunięta i dotknięcia trafiają obok — wracamy na górę.
 function fix() { if (!window.visualViewport || visualViewport.height >= window.innerHeight - 2) window.scrollTo(0, 0); }
