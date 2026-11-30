@@ -2,7 +2,7 @@
 <html lang="pl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#101215">
 <meta name="mobile-web-app-capable" content="yes">
@@ -14,7 +14,7 @@
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <style>
-  html, body { margin: 0; height: 100%; background: #101215; overflow: hidden; }
+  html, body { margin: 0; height: 100%; background: #101215; overflow: hidden; touch-action: pan-x pan-y; }
   /* iPhone: odsuwamy aplikację od wyspy/notcha u góry; na dole aplikacja idzie do samej krawędzi (jak na Androidzie) */
   #box { position: fixed; top: env(safe-area-inset-top, 0px); bottom: 0;
     left: env(safe-area-inset-left, 0px); right: env(safe-area-inset-right, 0px); }
@@ -27,7 +27,7 @@
 <script>
 // Wersja nakładki. iPhone potrafi długo trzymać starą wersję tej strony w pamięci,
 // więc przy każdym otwarciu sprawdzamy, czy na serwerze nie ma nowszej, i jeśli tak — przeładowujemy.
-var WRAPPER_V = 7;
+var WRAPPER_V = 8;
 fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => {
   const m = t.match(/WRAPPER_V = (\d+)/);
   if (m && +m[1] > WRAPPER_V && !sessionStorage.getItem('upd' + m[1])) {
@@ -94,6 +94,8 @@ fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' }).then(r => r
 })();
 </script>
 <script>
+// blokada powiększania szczypaniem (iPhone ignoruje user-scalable=no)
+['gesturestart', 'gesturechange', 'gestureend'].forEach(t => document.addEventListener(t, e => e.preventDefault(), { passive: false }));
 // iPhone: po schowaniu klawiatury strona zostaje przesunięta i dotknięcia trafiają obok — wracamy na górę.
 function fix() { if (!window.visualViewport || visualViewport.height >= window.innerHeight - 2) window.scrollTo(0, 0); }
 if (window.visualViewport) { visualViewport.addEventListener('resize', () => setTimeout(fix, 80)); visualViewport.addEventListener('scroll', () => setTimeout(fix, 80)); }
