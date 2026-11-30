@@ -27,7 +27,7 @@
 <script>
 // Wersja nakładki. iPhone potrafi długo trzymać starą wersję tej strony w pamięci,
 // więc przy każdym otwarciu sprawdzamy, czy na serwerze nie ma nowszej, i jeśli tak — przeładowujemy.
-var WRAPPER_V = 6;
+var WRAPPER_V = 7;
 fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => {
   const m = t.match(/WRAPPER_V = (\d+)/);
   if (m && +m[1] > WRAPPER_V && !sessionStorage.getItem('upd' + m[1])) {
@@ -62,6 +62,18 @@ fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' }).then(r => r
     '&ih=' + m.ih + '&h=' + m.h + '&top=' + m.top;
   // Aplikacja (w ramce Google) podaje nam swoją wysokość. Jeśli dostaje mniej, niż jest miejsca
   // (iPhone gubi wysokość paska z wyspą w ramkach), powiększamy ramkę o brakującą część.
+  // Pamięć kodu rodzinnego i osoby — tylko dla aplikacji z ramki Google (googleusercontent.com).
+  window.addEventListener('message', e => {
+    const d = e.data || {};
+    if (!/^https:\/\/[a-z0-9-]+-script\.googleusercontent\.com$/.test(e.origin)) return;
+    try {
+      if (d.tesla === 'getkey') e.source.postMessage({ tesla: 'key', key: localStorage.getItem('tesla_key') || '', me: localStorage.getItem('tesla_me') || '' }, e.origin);
+      if (d.tesla === 'store') {
+        if ('key' in d) { if (d.key) localStorage.setItem('tesla_key', d.key); else localStorage.removeItem('tesla_key'); }
+        if ('me' in d && d.me) localStorage.setItem('tesla_me', d.me);
+      }
+    } catch (err) {}
+  });
   window.addEventListener('message', e => {
     const d = e.data || {};
     if (d.tesla !== 'size') return;
