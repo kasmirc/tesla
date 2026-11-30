@@ -22,9 +22,20 @@
 </style>
 </head>
 <body>
-<div id="box"><iframe src="https://script.google.com/macros/s/AKfycbxiPDuAbI34z2CtoFDpbByEVxU5ZtszKhq9Gmc5Qx5R7Vu64udzF6x4izrBJ3c939oi/exec"
-        title="Kto bierze Teslę?" allow="clipboard-write; geolocation"></iframe></div>
+<div id="box"><iframe title="Kto bierze Teslę?" allow="clipboard-write; geolocation"></iframe></div>
 <div id="safeTop" style="position:fixed;top:0;left:0;width:0;visibility:hidden;height:env(safe-area-inset-top,0px)"></div>
+<script>
+// Wersja nakładki. iPhone potrafi długo trzymać starą wersję tej strony w pamięci,
+// więc przy każdym otwarciu sprawdzamy, czy na serwerze nie ma nowszej, i jeśli tak — przeładowujemy.
+var WRAPPER_V = 4;
+fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => {
+  const m = t.match(/WRAPPER_V = (\d+)/);
+  if (m && +m[1] > WRAPPER_V && !sessionStorage.getItem('upd' + m[1])) {
+    sessionStorage.setItem('upd' + m[1], '1');
+    location.replace(location.pathname + '?r=' + Date.now());
+  }
+}).catch(() => {});
+</script>
 <script>
 // iPhone (aplikacja z ekranu początkowego): iOS podaje wysokość okna pomniejszoną o górny pasek,
 // przez co na dole zostaje pusty pas. Liczymy wysokość z faktycznego rozmiaru ekranu.
@@ -40,9 +51,14 @@
     }
     if (h > ih + 1) { document.documentElement.style.height = document.body.style.height = h + 'px'; fr.style.bottom = 'auto'; fr.style.height = (h - top) + 'px'; }
     else { document.documentElement.style.height = document.body.style.height = fr.style.height = fr.style.bottom = ''; }
+    window.__m = { ih: Math.round(ih), h: Math.round(h), top: Math.round(top) };
     if (location.hash === '#dbg') document.title = [ih, h, top, screen.width + 'x' + screen.height, navigator.standalone].join(' ');
   }
   size();
+  // wersja nakładki i pomiary trafiają do aplikacji (widać je w diagnostyce: 5× stuknięcie w „stan z …”)
+  const m = window.__m || {};
+  fr.querySelector('iframe').src = 'https://script.google.com/macros/s/AKfycbxiPDuAbI34z2CtoFDpbByEVxU5ZtszKhq9Gmc5Qx5R7Vu64udzF6x4izrBJ3c939oi/exec?w=' + WRAPPER_V +
+    '&ih=' + m.ih + '&h=' + m.h + '&top=' + m.top;
   window.addEventListener('resize', size);
   window.addEventListener('orientationchange', () => setTimeout(size, 300));
   setTimeout(size, 500);
