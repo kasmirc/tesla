@@ -27,7 +27,7 @@
 <script>
 // Wersja nakładki. iPhone potrafi długo trzymać starą wersję tej strony w pamięci,
 // więc przy każdym otwarciu sprawdzamy, czy na serwerze nie ma nowszej, i jeśli tak — przeładowujemy.
-var WRAPPER_V = 5;
+var WRAPPER_V = 6;
 fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => {
   const m = t.match(/WRAPPER_V = (\d+)/);
   if (m && +m[1] > WRAPPER_V && !sessionStorage.getItem('upd' + m[1])) {
@@ -41,6 +41,7 @@ fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' }).then(r => r
 // przez co na dole zostaje pusty pas. Liczymy wysokość z faktycznego rozmiaru ekranu.
 (function () {
   const fr = document.getElementById('box'), st = document.getElementById('safeTop');
+  let extra = 0, lastGot = 0;
   function size() {
     const top = st.getBoundingClientRect().height || 0;
     const ih = Math.max(window.innerHeight, document.documentElement.clientHeight);
@@ -49,8 +50,8 @@ fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' }).then(r => r
       const land = window.innerWidth > window.innerHeight;
       h = Math.max(h, land ? Math.min(screen.width, screen.height) : Math.max(screen.width, screen.height));
     }
-    if (h > ih + 1) { document.documentElement.style.height = document.body.style.height = h + 'px'; fr.style.bottom = 'auto'; fr.style.height = (h - top) + 'px'; }
-    else { document.documentElement.style.height = document.body.style.height = fr.style.height = fr.style.bottom = ''; }
+    document.documentElement.style.height = document.body.style.height = h + 'px';
+    fr.style.bottom = 'auto'; fr.style.height = (h - top + extra) + 'px';
     window.__m = { ih: Math.round(ih), h: Math.round(h), top: Math.round(top) };
     if (location.hash === '#dbg') document.title = [ih, h, top, screen.width + 'x' + screen.height, navigator.standalone].join(' ');
   }
@@ -59,6 +60,22 @@ fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' }).then(r => r
   const m = window.__m || {};
   fr.querySelector('iframe').src = 'https://script.google.com/macros/s/AKfycbxiPDuAbI34z2CtoFDpbByEVxU5ZtszKhq9Gmc5Qx5R7Vu64udzF6x4izrBJ3c939oi/exec?w=' + WRAPPER_V +
     '&ih=' + m.ih + '&h=' + m.h + '&top=' + m.top;
+  // Aplikacja (w ramce Google) podaje nam swoją wysokość. Jeśli dostaje mniej, niż jest miejsca
+  // (iPhone gubi wysokość paska z wyspą w ramkach), powiększamy ramkę o brakującą część.
+  window.addEventListener('message', e => {
+    const d = e.data || {};
+    if (d.tesla !== 'size') return;
+    if (!navigator.standalone) { try { e.source.postMessage({ tesla: 'wrap', v: WRAPPER_V, sa: false, ih: window.__m.ih }, '*'); } catch (err) {} return; }
+    const want = Math.round((window.__m.h || innerHeight) - (window.__m.top || 0));
+    lastGot = d.h;
+    if (Math.abs(want - d.h) > 2 && Math.abs(extra) < 300) {
+      extra += want - d.h;
+      fr.style.bottom = 'auto';
+      fr.style.height = (want + extra) + 'px';
+    }
+    try { e.source.postMessage({ tesla: 'wrap', v: WRAPPER_V, ih: window.__m.ih, h: window.__m.h, top: window.__m.top,
+      want, got: d.h, extra, box: Math.round(fr.getBoundingClientRect().height), sa: navigator.standalone === true }, '*'); } catch (err) {}
+  });
   window.addEventListener('resize', size);
   window.addEventListener('orientationchange', () => setTimeout(size, 300));
   setTimeout(size, 500);
