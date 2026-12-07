@@ -27,7 +27,7 @@
 <script>
 // Wersja nakładki. iPhone potrafi długo trzymać starą wersję tej strony w pamięci,
 // więc przy każdym otwarciu sprawdzamy, czy na serwerze nie ma nowszej, i jeśli tak — przeładowujemy.
-var WRAPPER_V = 10;
+var WRAPPER_V = 11;
 fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => {
   const m = t.match(/WRAPPER_V = (\d+)/);
   if (m && +m[1] > WRAPPER_V && !sessionStorage.getItem('upd' + m[1])) {
@@ -114,7 +114,7 @@ window.addEventListener('scroll', () => setTimeout(fix, 80));
   #pushNo { background: transparent; color: #9aa1ab; }
 </style>
 <div id="pushBar"><span id="pushTxt">🔔 Przypominać, gdy ktoś bierze auto zaraz po Tobie?</span><button id="pushNo">Nie teraz</button><button id="pushYes">Włącz</button></div>
-<script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
+<script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer onerror="window.__osStage='zablokowany'"></script>
 <script>
 var ONESIGNAL_APP_ID = '726e6b10-fb27-45f6-999c-3f178ad85756';
 (function () {
@@ -125,13 +125,25 @@ var ONESIGNAL_APP_ID = '726e6b10-fb27-45f6-999c-3f178ad85756';
   let OS = null;
   let want = false;   // ktoś stuknął „Powiadomienia”, zanim OneSignal się załadował
   function say(t) { document.getElementById('pushTxt').textContent = t; }
-  function info(t) {   // pasek z samym komunikatem (bez „Włącz”), znika po chwili
+  function info(t, stay) {   // pasek z samym komunikatem (bez „Włącz”); zwykłe znikają po chwili, błędy zostają
     say(t); document.getElementById('pushYes').style.display = 'none'; document.getElementById('pushNo').textContent = 'OK';
-    bar.classList.add('on'); clearTimeout(info.t); info.t = setTimeout(() => bar.classList.remove('on'), 9000);
+    bar.classList.add('on'); clearTimeout(info.t); if (!stay) info.t = setTimeout(() => bar.classList.remove('on'), 9000);
+  }
+  function stuck() {   // OneSignal się nie załadował — mówimy dlaczego
+    const st = window.__osStage || (window.OneSignalDeferred && !Array.isArray(window.OneSignalDeferred) ? 'start' : 'brak skryptu');
+    info(st === 'zablokowany' || st === 'brak skryptu'
+      ? '🔕 Przeglądarka blokuje usługę powiadomień (cdn.onesignal.com). Wyłącz blokowanie reklam/śledzenia dla tej strony albo dodaj aplikację z Chrome.'
+      : '🔕 Powiadomienia się nie załadowały (etap: ' + st + '). Zamknij aplikację i otwórz ponownie.', true);
   }
   function maybeShow(force) {
     if (!me()) { if (force) info('🔔 Najpierw wybierz w aplikacji, kim jesteś.'); return; }
-    if (!OS) { if (force) { want = true; info('🔔 Chwileczkę, ładuję powiadomienia…'); } return; }
+    if (!OS) {
+      if (!force) return;
+      if (window.__osStage === 'zablokowany') return stuck();
+      want = true; info('🔔 Chwileczkę, ładuję powiadomienia…', true);
+      clearTimeout(maybeShow.t); maybeShow.t = setTimeout(() => { if (!OS) { want = false; stuck(); } }, 15000);
+      return;
+    }
     try {
       if (!OS.Notifications.isPushSupported()) {
         if (force) info(/iPhone|iPad/.test(navigator.userAgent) && !navigator.standalone
@@ -172,15 +184,17 @@ var ONESIGNAL_APP_ID = '726e6b10-fb27-45f6-999c-3f178ad85756';
   });
   window.OneSignalDeferred = window.OneSignalDeferred || [];
   OneSignalDeferred.push(async function (OneSignal) {
+    window.__osStage = 'init';
     try { await OneSignal.init({
       appId: ONESIGNAL_APP_ID,
       safari_web_id: 'web.onesignal.auto.5abdae74-1423-41c2-a45a-5cf3c8870ffd',
       serviceWorkerPath: 'tesla/push/onesignal/OneSignalSDKWorker.js',
       serviceWorkerParam: { scope: '/tesla/push/onesignal/' },
       notifyButton: { enable: false },
-    }); } catch (e) { if (want) info('🔔 Błąd ładowania powiadomień: ' + e.message); return; }
+    }); } catch (e) { window.__osStage = 'błąd: ' + (e && e.message); if (want) { want = false; stuck(); } return; }
+    window.__osStage = 'gotowe';
     OS = OneSignal;
-    if (want) { want = false; maybeShow(true); } else setTimeout(() => maybeShow(false), 2500);
+    if (want) { want = false; clearTimeout(maybeShow.t); maybeShow(true); } else setTimeout(() => maybeShow(false), 2500);
   });
 })();
 </script>
